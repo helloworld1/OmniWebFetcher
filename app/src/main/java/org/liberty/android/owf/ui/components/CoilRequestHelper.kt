@@ -37,7 +37,6 @@ object CoilRequestHelper {
 
         val builder = ImageRequest.Builder(context)
             .data(model)
-            .crossfade(true)
 
         if (model is String && model.startsWith("http", ignoreCase = true)) {
             val headers = NetworkHeaders.Builder()

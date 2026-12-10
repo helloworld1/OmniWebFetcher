@@ -50,7 +50,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import org.liberty.android.owf.data.network.ResourceFetcher
 import org.liberty.android.owf.domain.model.ResourceType
+import org.liberty.android.owf.domain.model.SortOrder
 import org.liberty.android.owf.domain.model.WebResource
 import org.liberty.android.owf.domain.util.FilenameSanitizer
 import org.liberty.android.owf.ui.components.ExportBottomBar
@@ -62,15 +64,11 @@ import org.liberty.android.owf.ui.preview.CodePreviewDialog
 import org.liberty.android.owf.ui.preview.ImagePreviewDialog
 import org.liberty.android.owf.ui.preview.VideoPreviewDialog
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun MainScreen(
     viewModel: MainViewModel = viewModel()
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val snackbarHostState = remember { SnackbarHostState() }
-    @Suppress("DEPRECATION")
-    val clipboardManager = LocalClipboardManager.current
 
     // SAF launcher for individual file download (supports per-item dynamic MIME type)
     val singleCreateDocumentLauncher = rememberLauncherForActivityResult(
@@ -125,17 +123,88 @@ fun MainScreen(
         zipCreateDocumentLauncher.launch(intent)
     }
 
+    val batchTargets = remember(state.filteredResources, state.selectionMode, state.selectedIds) {
+        viewModel.targetResourcesForBatch()
+    }
+
+    MainScreenContent(
+        state = state,
+        resourceFetcher = viewModel.resourceFetcher,
+        batchTargetCount = batchTargets.size,
+        onUrlChanged = viewModel::onUrlChanged,
+        onFetchClick = { viewModel.fetch() },
+        onCancelFetch = viewModel::cancelFetch,
+        onFinishCaptureEarly = viewModel::finishJsCaptureEarly,
+        onRenderJsToggled = viewModel::onRenderJsToggled,
+        onSelectRecentUrl = viewModel::onSelectRecentUrl,
+        onClearRecentUrls = viewModel::onClearRecentUrls,
+        onSelectAllTypes = viewModel::onSelectAllTypes,
+        onToggleType = viewModel::onToggleTypeFilter,
+        onQueryChanged = viewModel::onSearchQueryChanged,
+        onSortChanged = viewModel::onSortOrderChanged,
+        onToggleSelectionMode = viewModel::toggleSelectionMode,
+        onSelectAllFiltered = viewModel::selectAllFiltered,
+        onClearSelection = viewModel::clearSelection,
+        onToggleItemSelection = viewModel::toggleItemSelection,
+        onOpenPreview = viewModel::openPreview,
+        onClosePreview = viewModel::closePreview,
+        onDownloadSingle = ::launchSingleSafPicker,
+        onSaveAllToFolder = { folderPickerLauncher.launch(null) },
+        onSaveAllAsZip = ::launchZipSafPicker,
+        onCancelExport = viewModel::cancelExport,
+        onDismissExportSummary = viewModel::dismissExportSummary,
+        onShowMessage = viewModel::showMessage,
+        onClearSnackbar = viewModel::clearSnackbar
+    )
+}
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+internal fun MainScreenContent(
+    state: MainUiState,
+    resourceFetcher: ResourceFetcher,
+    batchTargetCount: Int = if (state.selectionMode && state.selectedIds.isNotEmpty()) {
+        state.filteredResources.count { it.id in state.selectedIds }
+    } else {
+        state.filteredResources.size
+    },
+    onUrlChanged: (String) -> Unit = {},
+    onFetchClick: () -> Unit = {},
+    onCancelFetch: () -> Unit = {},
+    onFinishCaptureEarly: () -> Unit = {},
+    onRenderJsToggled: (Boolean) -> Unit = {},
+    onSelectRecentUrl: (String) -> Unit = {},
+    onClearRecentUrls: () -> Unit = {},
+    onSelectAllTypes: () -> Unit = {},
+    onToggleType: (ResourceType) -> Unit = {},
+    onQueryChanged: (String) -> Unit = {},
+    onSortChanged: (SortOrder) -> Unit = {},
+    onToggleSelectionMode: () -> Unit = {},
+    onSelectAllFiltered: () -> Unit = {},
+    onClearSelection: () -> Unit = {},
+    onToggleItemSelection: (String) -> Unit = {},
+    onOpenPreview: (WebResource) -> Unit = {},
+    onClosePreview: () -> Unit = {},
+    onDownloadSingle: (WebResource) -> Unit = {},
+    onSaveAllToFolder: () -> Unit = {},
+    onSaveAllAsZip: () -> Unit = {},
+    onCancelExport: () -> Unit = {},
+    onDismissExportSummary: () -> Unit = {},
+    onShowMessage: (String) -> Unit = {},
+    onClearSnackbar: () -> Unit = {}
+) {
+    val snackbarHostState = remember { SnackbarHostState() }
+    @Suppress("DEPRECATION")
+    val clipboardManager = LocalClipboardManager.current
+
     LaunchedEffect(state.snackbarMessage) {
         val msg = state.snackbarMessage
         if (msg != null) {
             snackbarHostState.showSnackbar(msg)
-            viewModel.clearSnackbar()
+            onClearSnackbar()
         }
     }
 
-    val batchTargets = remember(state.filteredResources, state.selectionMode, state.selectedIds) {
-        viewModel.targetResourcesForBatch()
-    }
     val isSelectionSubset = state.selectionMode && state.selectedIds.isNotEmpty()
 
     Scaffold(
@@ -161,7 +230,7 @@ fun MainScreen(
                 },
                 actions = {
                     if (state.fetchResult != null && !state.isFetching) {
-                        IconButton(onClick = { viewModel.fetch() }) {
+                        IconButton(onClick = onFetchClick) {
                             Icon(
                                 imageVector = Icons.Outlined.Refresh,
                                 contentDescription = "Re-fetch URL"
@@ -175,11 +244,11 @@ fun MainScreen(
         bottomBar = {
             if (state.fetchResult != null) {
                 ExportBottomBar(
-                    targetCount = batchTargets.size,
+                    targetCount = batchTargetCount,
                     isSelectionSubset = isSelectionSubset,
                     enabled = !state.isFetching && state.activeExportProgress == null,
-                    onSaveAllToFolder = { folderPickerLauncher.launch(null) },
-                    onSaveAllAsZip = { launchZipSafPicker() }
+                    onSaveAllToFolder = onSaveAllToFolder,
+                    onSaveAllAsZip = onSaveAllAsZip
                 )
             }
         }
@@ -196,13 +265,13 @@ fun MainScreen(
                 recentUrls = state.recentUrls,
                 renderJs = state.renderJs,
                 isFetching = state.isFetching,
-                onUrlChanged = viewModel::onUrlChanged,
-                onFetchClick = { viewModel.fetch() },
-                onCancelClick = viewModel::cancelFetch,
-                onFinishCaptureEarly = viewModel::finishJsCaptureEarly,
-                onRenderJsToggled = viewModel::onRenderJsToggled,
-                onSelectRecentUrl = viewModel::onSelectRecentUrl,
-                onClearRecentUrls = viewModel::onClearRecentUrls
+                onUrlChanged = onUrlChanged,
+                onFetchClick = onFetchClick,
+                onCancelClick = onCancelFetch,
+                onFinishCaptureEarly = onFinishCaptureEarly,
+                onRenderJsToggled = onRenderJsToggled,
+                onSelectRecentUrl = onSelectRecentUrl,
+                onClearRecentUrls = onClearRecentUrls
             )
 
             if (state.isFetching) {
@@ -258,13 +327,13 @@ fun MainScreen(
                     typeCounts = state.typeCounts,
                     selectionMode = state.selectionMode,
                     selectedCount = state.selectedIds.size,
-                    onSelectAllTypes = viewModel::onSelectAllTypes,
-                    onToggleType = viewModel::onToggleTypeFilter,
-                    onQueryChanged = viewModel::onSearchQueryChanged,
-                    onSortChanged = viewModel::onSortOrderChanged,
-                    onToggleSelectionMode = viewModel::toggleSelectionMode,
-                    onSelectAllFiltered = viewModel::selectAllFiltered,
-                    onClearSelection = viewModel::clearSelection
+                    onSelectAllTypes = onSelectAllTypes,
+                    onToggleType = onToggleType,
+                    onQueryChanged = onQueryChanged,
+                    onSortChanged = onSortChanged,
+                    onToggleSelectionMode = onToggleSelectionMode,
+                    onSelectAllFiltered = onSelectAllFiltered,
+                    onClearSelection = onClearSelection
                 )
 
                 if (state.filteredResources.isEmpty()) {
@@ -291,11 +360,11 @@ fun MainScreen(
                                 resource = resource,
                                 selectionMode = state.selectionMode,
                                 isSelected = resource.id in state.selectedIds,
-                                onClick = { viewModel.openPreview(resource) },
-                                onLongClick = { viewModel.toggleItemSelection(resource.id) },
-                                onToggleSelect = { viewModel.toggleItemSelection(resource.id) },
-                                onPreviewClick = { viewModel.openPreview(resource) },
-                                onDownloadClick = { launchSingleSafPicker(resource) }
+                                onClick = { onOpenPreview(resource) },
+                                onLongClick = { onToggleItemSelection(resource.id) },
+                                onToggleSelect = { onToggleItemSelection(resource.id) },
+                                onPreviewClick = { onOpenPreview(resource) },
+                                onDownloadClick = { onDownloadSingle(resource) }
                             )
                         }
                     }
@@ -338,7 +407,7 @@ fun MainScreen(
                                 "https://developer.android.com"
                             ).forEach { sample ->
                                 AssistChip(
-                                    onClick = { viewModel.onSelectRecentUrl(sample) },
+                                    onClick = { onSelectRecentUrl(sample) },
                                     label = { Text(sample.removePrefix("https://")) },
                                     leadingIcon = {
                                         Icon(
@@ -362,38 +431,38 @@ fun MainScreen(
             ResourceType.IMAGE, ResourceType.FAVICON -> {
                 ImagePreviewDialog(
                     resource = resource,
-                    onDismiss = viewModel::closePreview,
+                    onDismiss = onClosePreview,
                     onCopyUrl = { url ->
                         @Suppress("DEPRECATION")
                         clipboardManager.setText(AnnotatedString(url))
-                        viewModel.showMessage("URL copied to clipboard")
+                        onShowMessage("URL copied to clipboard")
                     },
-                    onDownloadClick = { item -> launchSingleSafPicker(item) }
+                    onDownloadClick = { item -> onDownloadSingle(item) }
                 )
             }
             ResourceType.VIDEO -> {
                 VideoPreviewDialog(
                     resource = resource,
-                    onDismiss = viewModel::closePreview,
+                    onDismiss = onClosePreview,
                     onCopyUrl = { url ->
                         @Suppress("DEPRECATION")
                         clipboardManager.setText(AnnotatedString(url))
-                        viewModel.showMessage("URL copied to clipboard")
+                        onShowMessage("URL copied to clipboard")
                     },
-                    onDownloadClick = { item -> launchSingleSafPicker(item) }
+                    onDownloadClick = { item -> onDownloadSingle(item) }
                 )
             }
             ResourceType.JAVASCRIPT, ResourceType.HTML -> {
                 CodePreviewDialog(
                     resource = resource,
-                    fetcher = viewModel.resourceFetcher,
-                    onDismiss = viewModel::closePreview,
+                    fetcher = resourceFetcher,
+                    onDismiss = onClosePreview,
                     onCopyText = { text ->
                         @Suppress("DEPRECATION")
                         clipboardManager.setText(AnnotatedString(text))
-                        viewModel.showMessage("Copied to clipboard")
+                        onShowMessage("Copied to clipboard")
                     },
-                    onDownloadClick = { item -> launchSingleSafPicker(item) }
+                    onDownloadClick = { item -> onDownloadSingle(item) }
                 )
             }
         }
@@ -403,8 +472,8 @@ fun MainScreen(
     state.activeExportProgress?.let { progress ->
         ExportProgressDialog(
             progress = progress,
-            onCancel = viewModel::cancelExport,
-            onDismiss = viewModel::dismissExportSummary
+            onCancel = onCancelExport,
+            onDismiss = onDismissExportSummary
         )
     }
 }

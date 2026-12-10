@@ -1,6 +1,16 @@
 # OmniWebFetcher
 
+![OmniWebFetcher Feature Graphic](arts/feature_graphic.png)
+
 **OmniWebFetcher** (`org.liberty.android.owf`) is an Android app for browsing, previewing, and downloading the assets behind any web page—favicons, images, videos, JavaScript files, and HTML documents—from a single clean interface.
+
+---
+
+## Screenshots
+
+| Home | Resource List | Image Preview | Code Preview |
+| :---: | :---: | :---: | :---: |
+| <img src="arts/screenshot_home.png" width="210" alt="Home screen" /> | <img src="arts/screenshot_results.png" width="210" alt="Fetched resource list and filters" /> | <img src="arts/screenshot_image_preview.png" width="210" alt="Zoomable image preview" /> | <img src="arts/screenshot_code_preview.png" width="210" alt="Syntax-highlighted code preview" /> |
 
 ---
 
