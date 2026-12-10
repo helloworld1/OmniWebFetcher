@@ -1,0 +1,410 @@
+package org.liberty.android.owf.ui
+
+import android.app.Activity
+import android.content.Intent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.TravelExplore
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import org.liberty.android.owf.domain.model.ResourceType
+import org.liberty.android.owf.domain.model.WebResource
+import org.liberty.android.owf.domain.util.FilenameSanitizer
+import org.liberty.android.owf.ui.components.ExportBottomBar
+import org.liberty.android.owf.ui.components.ExportProgressDialog
+import org.liberty.android.owf.ui.components.FilterAndSearchBar
+import org.liberty.android.owf.ui.components.ResourceListItem
+import org.liberty.android.owf.ui.components.UrlInputSection
+import org.liberty.android.owf.ui.preview.CodePreviewDialog
+import org.liberty.android.owf.ui.preview.ImagePreviewDialog
+import org.liberty.android.owf.ui.preview.VideoPreviewDialog
+
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@Composable
+fun MainScreen(
+    viewModel: MainViewModel = viewModel()
+) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val snackbarHostState = remember { SnackbarHostState() }
+    @Suppress("DEPRECATION")
+    val clipboardManager = LocalClipboardManager.current
+
+    // SAF launcher for individual file download (supports per-item dynamic MIME type)
+    val singleCreateDocumentLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val pending = state.pendingSingleDownload
+        viewModel.clearPendingSingleDownload()
+        if (result.resultCode == Activity.RESULT_OK) {
+            val uri = result.data?.data
+            if (uri != null && pending != null) {
+                viewModel.startSingleExport(pending, uri)
+            }
+        }
+    }
+
+    // SAF launcher for saving all items to a chosen directory
+    val folderPickerLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree()
+    ) { treeUri ->
+        if (treeUri != null) {
+            viewModel.startFolderExport(treeUri)
+        }
+    }
+
+    // SAF launcher for creating a ZIP archive
+    val zipCreateDocumentLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            result.data?.data?.let { zipUri ->
+                viewModel.startZipExport(zipUri)
+            }
+        }
+    }
+
+    fun launchSingleSafPicker(resource: WebResource) {
+        viewModel.prepareSingleDownload(resource)
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = resource.effectiveMimeType
+            putExtra(Intent.EXTRA_TITLE, FilenameSanitizer.deriveFilename(resource))
+        }
+        singleCreateDocumentLauncher.launch(intent)
+    }
+
+    fun launchZipSafPicker() {
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "application/zip"
+            putExtra(Intent.EXTRA_TITLE, viewModel.suggestedZipFilename())
+        }
+        zipCreateDocumentLauncher.launch(intent)
+    }
+
+    LaunchedEffect(state.snackbarMessage) {
+        val msg = state.snackbarMessage
+        if (msg != null) {
+            snackbarHostState.showSnackbar(msg)
+            viewModel.clearSnackbar()
+        }
+    }
+
+    val batchTargets = remember(state.filteredResources, state.selectionMode, state.selectedIds) {
+        viewModel.targetResourcesForBatch()
+    }
+    val isSelectionSubset = state.selectionMode && state.selectedIds.isNotEmpty()
+
+    Scaffold(
+        topBar = {
+            TopAppBar(
+                title = {
+                    Column {
+                        Text(
+                            text = "OmniWebFetcher",
+                            style = MaterialTheme.typography.titleLarge
+                        )
+                        state.fetchResult?.let { result ->
+                            val subtitle = result.pageTitle ?: result.finalUrl
+                            Text(
+                                text = subtitle,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                },
+                actions = {
+                    if (state.fetchResult != null && !state.isFetching) {
+                        IconButton(onClick = { viewModel.fetch() }) {
+                            Icon(
+                                imageVector = Icons.Outlined.Refresh,
+                                contentDescription = "Re-fetch URL"
+                            )
+                        }
+                    }
+                }
+            )
+        },
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
+        bottomBar = {
+            if (state.fetchResult != null) {
+                ExportBottomBar(
+                    targetCount = batchTargets.size,
+                    isSelectionSubset = isSelectionSubset,
+                    enabled = !state.isFetching && state.activeExportProgress == null,
+                    onSaveAllToFolder = { folderPickerLauncher.launch(null) },
+                    onSaveAllAsZip = { launchZipSafPicker() }
+                )
+            }
+        }
+    ) { innerPadding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .padding(horizontal = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            UrlInputSection(
+                urlInput = state.urlInput,
+                recentUrls = state.recentUrls,
+                renderJs = state.renderJs,
+                isFetching = state.isFetching,
+                onUrlChanged = viewModel::onUrlChanged,
+                onFetchClick = { viewModel.fetch() },
+                onCancelClick = viewModel::cancelFetch,
+                onFinishCaptureEarly = viewModel::finishJsCaptureEarly,
+                onRenderJsToggled = viewModel::onRenderJsToggled,
+                onSelectRecentUrl = viewModel::onSelectRecentUrl,
+                onClearRecentUrls = viewModel::onClearRecentUrls
+            )
+
+            if (state.isFetching) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    tonalElevation = 1.dp,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                        Text(
+                            text = state.fetchStatusText.ifBlank { "Fetching…" },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
+            state.fetchError?.let { errorMsg ->
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = MaterialTheme.colorScheme.errorContainer,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier.padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.ErrorOutline,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onErrorContainer
+                        )
+                        Text(
+                            text = errorMsg,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onErrorContainer
+                        )
+                    }
+                }
+            }
+
+            val fetchResult = state.fetchResult
+            if (fetchResult != null) {
+                FilterAndSearchBar(
+                    filterState = state.filterState,
+                    totalCount = fetchResult.resources.size,
+                    typeCounts = state.typeCounts,
+                    selectionMode = state.selectionMode,
+                    selectedCount = state.selectedIds.size,
+                    onSelectAllTypes = viewModel::onSelectAllTypes,
+                    onToggleType = viewModel::onToggleTypeFilter,
+                    onQueryChanged = viewModel::onSearchQueryChanged,
+                    onSortChanged = viewModel::onSortOrderChanged,
+                    onToggleSelectionMode = viewModel::toggleSelectionMode,
+                    onSelectAllFiltered = viewModel::selectAllFiltered,
+                    onClearSelection = viewModel::clearSelection
+                )
+
+                if (state.filteredResources.isEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "No resources match the current filter.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                } else {
+                    LazyColumn(
+                        modifier = Modifier.weight(1f),
+                        contentPadding = PaddingValues(bottom = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        items(state.filteredResources, key = { it.id }) { resource ->
+                            ResourceListItem(
+                                resource = resource,
+                                selectionMode = state.selectionMode,
+                                isSelected = resource.id in state.selectedIds,
+                                onClick = { viewModel.openPreview(resource) },
+                                onLongClick = { viewModel.toggleItemSelection(resource.id) },
+                                onToggleSelect = { viewModel.toggleItemSelection(resource.id) },
+                                onPreviewClick = { viewModel.openPreview(resource) },
+                                onDownloadClick = { launchSingleSafPicker(resource) }
+                            )
+                        }
+                    }
+                }
+            } else if (!state.isFetching) {
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        modifier = Modifier.padding(horizontal = 24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.TravelExplore,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(56.dp)
+                        )
+                        Text(
+                            text = "Inspect & Download Web Assets",
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        Text(
+                            text = "Enter any URL above and tap Fetch to inspect favicons, images, videos, JavaScript, and HTML.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            listOf(
+                                "https://example.com",
+                                "https://en.wikipedia.org",
+                                "https://developer.android.com"
+                            ).forEach { sample ->
+                                AssistChip(
+                                    onClick = { viewModel.onSelectRecentUrl(sample) },
+                                    label = { Text(sample.removePrefix("https://")) },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Outlined.Language,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp)
+                                        )
+                                    }
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Resource Preview Modal
+    state.previewResource?.let { resource ->
+        when (resource.type) {
+            ResourceType.IMAGE, ResourceType.FAVICON -> {
+                ImagePreviewDialog(
+                    resource = resource,
+                    onDismiss = viewModel::closePreview,
+                    onCopyUrl = { url ->
+                        @Suppress("DEPRECATION")
+                        clipboardManager.setText(AnnotatedString(url))
+                        viewModel.showMessage("URL copied to clipboard")
+                    },
+                    onDownloadClick = { item -> launchSingleSafPicker(item) }
+                )
+            }
+            ResourceType.VIDEO -> {
+                VideoPreviewDialog(
+                    resource = resource,
+                    onDismiss = viewModel::closePreview,
+                    onCopyUrl = { url ->
+                        @Suppress("DEPRECATION")
+                        clipboardManager.setText(AnnotatedString(url))
+                        viewModel.showMessage("URL copied to clipboard")
+                    },
+                    onDownloadClick = { item -> launchSingleSafPicker(item) }
+                )
+            }
+            ResourceType.JAVASCRIPT, ResourceType.HTML -> {
+                CodePreviewDialog(
+                    resource = resource,
+                    fetcher = viewModel.resourceFetcher,
+                    onDismiss = viewModel::closePreview,
+                    onCopyText = { text ->
+                        @Suppress("DEPRECATION")
+                        clipboardManager.setText(AnnotatedString(text))
+                        viewModel.showMessage("Copied to clipboard")
+                    },
+                    onDownloadClick = { item -> launchSingleSafPicker(item) }
+                )
+            }
+        }
+    }
+
+    // Export Progress & Summary Modal
+    state.activeExportProgress?.let { progress ->
+        ExportProgressDialog(
+            progress = progress,
+            onCancel = viewModel::cancelExport,
+            onDismiss = viewModel::dismissExportSummary
+        )
+    }
+}
