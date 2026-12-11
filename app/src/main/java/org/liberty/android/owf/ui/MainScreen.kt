@@ -23,6 +23,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.TravelExplore
@@ -154,7 +155,9 @@ fun MainScreen(
         onCancelExport = viewModel::cancelExport,
         onDismissExportSummary = viewModel::dismissExportSummary,
         onShowMessage = viewModel::showMessage,
-        onClearSnackbar = viewModel::clearSnackbar
+        onClearSnackbar = viewModel::clearSnackbar,
+        onOpenAbout = viewModel::openAbout,
+        onCloseAbout = viewModel::closeAbout
     )
 }
 
@@ -191,7 +194,9 @@ internal fun MainScreenContent(
     onCancelExport: () -> Unit = {},
     onDismissExportSummary: () -> Unit = {},
     onShowMessage: (String) -> Unit = {},
-    onClearSnackbar: () -> Unit = {}
+    onClearSnackbar: () -> Unit = {},
+    onOpenAbout: () -> Unit = {},
+    onCloseAbout: () -> Unit = {}
 ) {
     val snackbarHostState = remember { SnackbarHostState() }
     @Suppress("DEPRECATION")
@@ -207,39 +212,46 @@ internal fun MainScreenContent(
 
     val isSelectionSubset = state.selectionMode && state.selectedIds.isNotEmpty()
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text(
-                            text = "OmniWebFetcher",
-                            style = MaterialTheme.typography.titleLarge
-                        )
-                        state.fetchResult?.let { result ->
-                            val subtitle = result.pageTitle ?: result.finalUrl
+    Box(modifier = Modifier.fillMaxSize()) {
+        Scaffold(
+            topBar = {
+                TopAppBar(
+                    title = {
+                        Column {
                             Text(
-                                text = subtitle,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                text = "OmniWebFetcher",
+                                style = MaterialTheme.typography.titleLarge
                             )
+                            state.fetchResult?.let { result ->
+                                val subtitle = result.pageTitle ?: result.finalUrl
+                                Text(
+                                    text = subtitle,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
                         }
-                    }
-                },
-                actions = {
-                    if (state.fetchResult != null && !state.isFetching) {
-                        IconButton(onClick = onFetchClick) {
+                    },
+                    actions = {
+                        if (state.fetchResult != null && !state.isFetching) {
+                            IconButton(onClick = onFetchClick) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Refresh,
+                                    contentDescription = "Re-fetch URL"
+                                )
+                            }
+                        }
+                        IconButton(onClick = onOpenAbout) {
                             Icon(
-                                imageVector = Icons.Outlined.Refresh,
-                                contentDescription = "Re-fetch URL"
+                                imageVector = Icons.Outlined.Info,
+                                contentDescription = "About"
                             )
                         }
                     }
-                }
-            )
-        },
+                )
+            },
         snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         bottomBar = {
             if (state.fetchResult != null) {
@@ -475,5 +487,10 @@ internal fun MainScreenContent(
             onCancel = onCancelExport,
             onDismiss = onDismissExportSummary
         )
+    }
+
+    if (state.showAbout) {
+        AboutScreen(onBack = onCloseAbout)
+    }
     }
 }

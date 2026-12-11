@@ -43,7 +43,8 @@ data class MainUiState(
     val previewResource: WebResource? = null,
     val activeExportProgress: ExportProgress? = null,
     val pendingSingleDownload: WebResource? = null,
-    val snackbarMessage: String? = null
+    val snackbarMessage: String? = null,
+    val showAbout: Boolean = false
 )
 
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -352,5 +353,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun clearSnackbar() {
         _uiState.update { it.copy(snackbarMessage = null) }
+    }
+
+    fun openAbout() {
+        _uiState.update { it.copy(showAbout = true) }
+    }
+
+    fun closeAbout() {
+        _uiState.update { it.copy(showAbout = false) }
     }
 }
