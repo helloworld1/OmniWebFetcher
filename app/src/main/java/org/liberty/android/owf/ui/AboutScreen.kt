@@ -153,7 +153,7 @@ fun AboutScreen(
                 )
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Inspect, filter, preview, and download favicons, images, videos, JavaScript, and HTML from any web address.",
+                    text = "Inspect, filter, preview, and download favicons, images, videos, audio, JavaScript, and HTML from any web address.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center

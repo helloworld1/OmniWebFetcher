@@ -61,6 +61,7 @@ import org.liberty.android.owf.ui.components.ExportProgressDialog
 import org.liberty.android.owf.ui.components.FilterAndSearchBar
 import org.liberty.android.owf.ui.components.ResourceListItem
 import org.liberty.android.owf.ui.components.UrlInputSection
+import org.liberty.android.owf.ui.preview.AudioPreviewDialog
 import org.liberty.android.owf.ui.preview.CodePreviewDialog
 import org.liberty.android.owf.ui.preview.ImagePreviewDialog
 import org.liberty.android.owf.ui.preview.VideoPreviewDialog
@@ -404,7 +405,7 @@ internal fun MainScreenContent(
                             style = MaterialTheme.typography.titleMedium
                         )
                         Text(
-                            text = "Enter any URL above and tap Fetch to inspect favicons, images, videos, JavaScript, and HTML.",
+                            text = "Enter any URL above and tap Fetch to inspect favicons, images, videos, audio, JavaScript, and HTML.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -454,6 +455,18 @@ internal fun MainScreenContent(
             }
             ResourceType.VIDEO -> {
                 VideoPreviewDialog(
+                    resource = resource,
+                    onDismiss = onClosePreview,
+                    onCopyUrl = { url ->
+                        @Suppress("DEPRECATION")
+                        clipboardManager.setText(AnnotatedString(url))
+                        onShowMessage("URL copied to clipboard")
+                    },
+                    onDownloadClick = { item -> onDownloadSingle(item) }
+                )
+            }
+            ResourceType.AUDIO -> {
+                AudioPreviewDialog(
                     resource = resource,
                     onDismiss = onClosePreview,
                     onCopyUrl = { url ->

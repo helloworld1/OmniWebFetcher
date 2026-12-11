@@ -31,6 +31,28 @@ class FilenameSanitizerTest {
             referrerUrl = "https://example.com"
         )
         assertEquals("avatar.svg", FilenameSanitizer.deriveFilename(extensionlessRes))
+
+        val audioUrlRes = WebResource(
+            id = "3",
+            url = "https://example.com/audio/podcast-ep1.mp3?token=abc",
+            type = ResourceType.AUDIO,
+            displayName = "podcast-ep1.mp3",
+            sourceOrigin = SourceOrigin.STATIC_HTML,
+            mimeType = "audio/mpeg",
+            referrerUrl = "https://example.com"
+        )
+        assertEquals("podcast-ep1.mp3", FilenameSanitizer.deriveFilename(audioUrlRes))
+
+        val extensionlessAudioRes = WebResource(
+            id = "4",
+            url = "https://example.com/listen?track=9",
+            type = ResourceType.AUDIO,
+            displayName = "listen",
+            sourceOrigin = SourceOrigin.STATIC_HTML,
+            mimeType = "audio/mp4",
+            referrerUrl = "https://example.com"
+        )
+        assertEquals("listen.m4a", FilenameSanitizer.deriveFilename(extensionlessAudioRes))
     }
 
     @Test

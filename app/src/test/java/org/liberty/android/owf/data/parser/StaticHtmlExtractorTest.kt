@@ -31,7 +31,7 @@ class StaticHtmlExtractorTest {
     }
 
     @Test
-    fun fetchAndExtract_discoversAllFiveResourceTypesAndDeduplicates() = runTest {
+    fun fetchAndExtract_discoversAllResourceTypesAndDeduplicates() = runTest {
         val html = """
             <!DOCTYPE html>
             <html>
@@ -40,7 +40,9 @@ class StaticHtmlExtractorTest {
               <link rel="icon" href="/icons/tab.png" sizes="32x32" type="image/png">
               <link rel="manifest" href="/manifest.json">
               <link rel="stylesheet" href="/styles/site.css">
+              <link rel="preload" as="audio" href="/audio/theme.m4a" type="audio/mp4">
               <meta property="og:image" content="/img/og-card.jpg">
+              <meta property="og:audio" content="/audio/og-theme.mp3">
               <style>
                 .hero { background-image: url('/img/inline-bg.webp'); }
               </style>
@@ -59,6 +61,11 @@ class StaticHtmlExtractorTest {
               <video poster="/img/poster.jpg" src="/video/clip.mp4">
                 <source src="/video/clip.webm" type="video/webm">
               </video>
+              <audio src="/audio/podcast.mp3">
+                <source src="/audio/podcast.ogg" type="audio/ogg">
+              </audio>
+              <audio src="data:audio/mpeg;base64,SUQzAw=="></audio>
+              <a href="/audio/bonus.wav">Download WAV</a>
               <a href="/video/stream.m3u8">HLS Stream</a>
               <iframe src="/embed/widget.html"></iframe>
               <iframe srcdoc="<p>Inline Frame</p>"></iframe>
@@ -113,6 +120,7 @@ class StaticHtmlExtractorTest {
         val favicons = result.resources.filter { it.type == ResourceType.FAVICON }
         val images = result.resources.filter { it.type == ResourceType.IMAGE }
         val videos = result.resources.filter { it.type == ResourceType.VIDEO }
+        val audios = result.resources.filter { it.type == ResourceType.AUDIO }
         val scripts = result.resources.filter { it.type == ResourceType.JAVASCRIPT }
         val htmls = result.resources.filter { it.type == ResourceType.HTML }
 
@@ -137,6 +145,14 @@ class StaticHtmlExtractorTest {
         assertTrue(videos.any { it.url.endsWith("/video/clip.mp4") && !it.isStream })
         assertTrue(videos.any { it.url.endsWith("/video/clip.webm") && !it.isStream })
         assertTrue(videos.any { it.url.endsWith("/video/stream.m3u8") && it.isStream })
+
+        // Audio: audio src/source, link preload, og:audio, a[href], data URI
+        assertTrue(audios.any { it.url.endsWith("/audio/podcast.mp3") && !it.isStream })
+        assertTrue(audios.any { it.url.endsWith("/audio/podcast.ogg") && it.mimeType == "audio/ogg" })
+        assertTrue(audios.any { it.url.endsWith("/audio/theme.m4a") && it.mimeType == "audio/mp4" })
+        assertTrue(audios.any { it.url.endsWith("/audio/og-theme.mp3") })
+        assertTrue(audios.any { it.url.endsWith("/audio/bonus.wav") && it.mimeType == "audio/wav" })
+        assertTrue(audios.any { it.url.startsWith("data:audio/mpeg;base64") && it.sourceOrigin == SourceOrigin.INLINE })
 
         // JavaScript: app.js + inline script (JSON-LD excluded!)
         assertEquals(2, scripts.size)

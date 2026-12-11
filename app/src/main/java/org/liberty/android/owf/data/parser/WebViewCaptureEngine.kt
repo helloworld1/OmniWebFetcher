@@ -40,7 +40,7 @@ class WebViewCaptureEngine(
         private val SNAPSHOT_JS = """
             (function() {
               try {
-                var urls = { images: [], videos: [], scripts: [], iframes: [], favicons: [] };
+                var urls = { images: [], videos: [], audios: [], scripts: [], iframes: [], favicons: [] };
                 document.querySelectorAll('img').forEach(function(el) {
                   var src = el.currentSrc || el.getAttribute('src') || '';
                   if (src) {
@@ -55,6 +55,13 @@ class WebViewCaptureEngine(
                   if (src) urls.videos.push({ url: src, poster: poster || null });
                   v.querySelectorAll('source').forEach(function(s) {
                     if (s.src) urls.videos.push({ url: s.src, poster: poster || null });
+                  });
+                });
+                document.querySelectorAll('audio').forEach(function(a) {
+                  var src = a.currentSrc || a.getAttribute('src') || '';
+                  if (src) urls.audios.push(src);
+                  a.querySelectorAll('source').forEach(function(s) {
+                    if (s.src) urls.audios.push(s.src);
                   });
                 });
                 document.querySelectorAll('script[src]').forEach(function(s) {
@@ -286,6 +293,22 @@ class WebViewCaptureEngine(
                 }
             }
 
+            assets.optJSONArray("audios")?.let { arr ->
+                for (i in 0 until arr.length()) {
+                    val resolved = UrlNormalizer.resolveUrl(finalUrl, arr.optString(i)) ?: continue
+                    val ext = resolved.substringBefore('?').substringAfterLast('.', "").lowercase()
+                    extras += WebResource(
+                        id = UUID.randomUUID().toString(),
+                        url = resolved,
+                        type = ResourceType.AUDIO,
+                        displayName = resolved.substringBefore('?').substringAfterLast('/').ifBlank { "audio.mp3" },
+                        sourceOrigin = SourceOrigin.WEBVIEW_DOM,
+                        isStream = ext == "m3u8" || ext == "mpd",
+                        referrerUrl = finalUrl
+                    )
+                }
+            }
+
             assets.optJSONArray("scripts")?.let { arr ->
                 for (i in 0 until arr.length()) {
                     val resolved = UrlNormalizer.resolveUrl(finalUrl, arr.optString(i)) ?: continue
@@ -352,10 +375,12 @@ class WebViewCaptureEngine(
             path.endsWith("/favicon.ico") || path.contains("apple-touch-icon") -> ResourceType.FAVICON
             ext in setOf("png", "jpg", "jpeg", "webp", "gif", "svg", "avif", "ico", "bmp") -> ResourceType.IMAGE
             ext in setOf("mp4", "webm", "mov", "m4v", "ogv", "m3u8", "mpd") -> ResourceType.VIDEO
+            ext in setOf("mp3", "m4a", "aac", "ogg", "oga", "opus", "wav", "flac", "weba", "mid", "midi") -> ResourceType.AUDIO
             ext in setOf("js", "mjs") -> ResourceType.JAVASCRIPT
             ext in setOf("html", "htm") -> ResourceType.HTML
             accept.startsWith("image/") -> ResourceType.IMAGE
             accept.startsWith("video/") -> ResourceType.VIDEO
+            accept.startsWith("audio/") -> ResourceType.AUDIO
             accept.contains("javascript") -> ResourceType.JAVASCRIPT
             else -> null
         }

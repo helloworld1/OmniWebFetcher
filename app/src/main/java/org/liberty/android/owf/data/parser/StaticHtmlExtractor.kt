@@ -34,6 +34,7 @@ class StaticHtmlExtractor(
         private const val MAX_MANIFEST_BYTES = 256 * 1024
 
         private val videoExtensions = setOf("mp4", "webm", "mov", "m4v", "ogv", "m3u8", "mpd")
+        private val audioExtensions = setOf("mp3", "m4a", "aac", "ogg", "oga", "opus", "wav", "flac", "weba", "mid", "midi")
         private val streamExtensions = setOf("m3u8", "mpd")
         private val executableScriptTypes = setOf(
             "",
@@ -150,6 +151,13 @@ class StaticHtmlExtractor(
                     mimeType = "application/javascript",
                     referrerUrl = baseUrl
                 )
+            } else if ("preload" in relTokens && link.attr("as").equals("audio", ignoreCase = true)) {
+                createAudioResource(
+                    rawUrl = resolved,
+                    explicitMime = link.attr("type").trim().ifEmpty { null },
+                    effectiveBaseUrl = effectiveBaseUrl,
+                    referrerUrl = baseUrl
+                )?.let { collected += it }
             } else if ("modulepreload" in relTokens) {
                 collected += WebResource(
                     id = UUID.randomUUID().toString(),
@@ -262,10 +270,29 @@ class StaticHtmlExtractor(
             val ext = extensionOfUrl(resolved)
             if (ext in videoExtensions) {
                 collected += createVideoResource(resolved, inferMimeFromUrl(resolved), null, baseUrl)
+            } else if (ext in audioExtensions) {
+                createAudioResource(resolved, inferMimeFromUrl(resolved), effectiveBaseUrl, baseUrl)?.let {
+                    collected += it
+                }
             }
         }
 
-        // 7. Meta tags (og:image, twitter:image, og:video)
+        // 6b. Audio: <audio src>, <audio><source src>, and data:audio/* URIs
+        doc.select("audio").forEach { audio ->
+            val audioSrc = audio.attr("src").trim()
+            if (audioSrc.isNotEmpty()) {
+                createAudioResource(audioSrc, null, effectiveBaseUrl, baseUrl)?.let { collected += it }
+            }
+            audio.select("source[src]").forEach { source ->
+                val src = source.attr("src").trim()
+                if (src.isNotEmpty()) {
+                    val type = source.attr("type").trim().ifEmpty { null }
+                    createAudioResource(src, type, effectiveBaseUrl, baseUrl)?.let { collected += it }
+                }
+            }
+        }
+
+        // 7. Meta tags (og:image, twitter:image, og:video, og:audio)
         doc.select("meta[content]").forEach { meta ->
             val key = (meta.attr("property").ifEmpty { meta.attr("name") }).trim().lowercase()
             val content = meta.attr("content").trim()
@@ -278,6 +305,11 @@ class StaticHtmlExtractor(
                     val resolved = UrlNormalizer.resolveUrl(effectiveBaseUrl, content)
                     if (resolved != null) {
                         collected += createVideoResource(resolved, inferMimeFromUrl(resolved), null, baseUrl)
+                    }
+                }
+                "og:audio", "og:audio:url", "og:audio:secure_url" -> {
+                    createAudioResource(content, inferMimeFromUrl(content), effectiveBaseUrl, baseUrl)?.let {
+                        collected += it
                     }
                 }
             }
@@ -493,6 +525,51 @@ class StaticHtmlExtractor(
         )
     }
 
+    private fun createAudioResource(
+        rawUrl: String,
+        explicitMime: String?,
+        effectiveBaseUrl: String,
+        referrerUrl: String
+    ): WebResource? {
+        val trimmed = rawUrl.trim()
+        if (trimmed.isEmpty()) return null
+
+        if (trimmed.startsWith("data:", ignoreCase = true)) {
+            val mime = explicitMime?.takeIf { it.isNotBlank() }
+                ?: DataUriParser.inferMimeType(trimmed)
+                ?: "audio/mpeg"
+            if (!mime.startsWith("audio/", ignoreCase = true)) return null
+            val ext = FilenameSanitizer.extensionForMime(mime) ?: "mp3"
+            return WebResource(
+                id = UUID.randomUUID().toString(),
+                url = trimmed,
+                type = ResourceType.AUDIO,
+                displayName = "embedded-audio.$ext",
+                sourceOrigin = SourceOrigin.INLINE,
+                mimeType = mime,
+                referrerUrl = referrerUrl
+            )
+        }
+
+        val resolved = UrlNormalizer.resolveUrl(effectiveBaseUrl, trimmed) ?: return null
+        val ext = extensionOfUrl(resolved)
+        val mime = explicitMime?.takeIf { it.isNotBlank() } ?: inferMimeFromUrl(resolved)
+        val isStream = ext in streamExtensions ||
+            mime?.contains("mpegurl", ignoreCase = true) == true ||
+            mime?.contains("dash+xml", ignoreCase = true) == true
+        val fallbackName = if (isStream) "stream.${ext.ifEmpty { "m3u8" }}" else "audio.mp3"
+        return WebResource(
+            id = UUID.randomUUID().toString(),
+            url = resolved,
+            type = ResourceType.AUDIO,
+            displayName = fileNameFromUrl(resolved, fallbackName),
+            sourceOrigin = SourceOrigin.STATIC_HTML,
+            mimeType = mime,
+            isStream = isStream,
+            referrerUrl = referrerUrl
+        )
+    }
+
     internal fun parseSrcset(srcset: String): List<String> {
         val trimmed = srcset.trim()
         if (trimmed.isEmpty()) return emptyList()
@@ -594,6 +671,15 @@ class StaticHtmlExtractor(
         "mov" -> "video/quicktime"
         "m4v" -> "video/x-m4v"
         "ogv" -> "video/ogg"
+        "mp3" -> "audio/mpeg"
+        "m4a" -> "audio/mp4"
+        "aac" -> "audio/aac"
+        "ogg", "oga" -> "audio/ogg"
+        "opus" -> "audio/opus"
+        "wav" -> "audio/wav"
+        "flac" -> "audio/flac"
+        "weba" -> "audio/webm"
+        "mid", "midi" -> "audio/midi"
         "m3u8" -> "application/vnd.apple.mpegurl"
         "mpd" -> "application/dash+xml"
         "js", "mjs" -> "application/javascript"

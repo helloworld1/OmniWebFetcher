@@ -31,6 +31,21 @@ object FilenameSanitizer {
         "application/vnd.apple.mpegurl" to "m3u8",
         "audio/mpegurl" to "m3u8",
         "application/dash+xml" to "mpd",
+        "audio/mpeg" to "mp3",
+        "audio/mp3" to "mp3",
+        "audio/mp4" to "m4a",
+        "audio/x-m4a" to "m4a",
+        "audio/aac" to "aac",
+        "audio/ogg" to "ogg",
+        "audio/opus" to "opus",
+        "audio/wav" to "wav",
+        "audio/x-wav" to "wav",
+        "audio/wave" to "wav",
+        "audio/flac" to "flac",
+        "audio/x-flac" to "flac",
+        "audio/webm" to "weba",
+        "audio/midi" to "mid",
+        "audio/x-midi" to "mid",
         "application/javascript" to "js",
         "text/javascript" to "js",
         "application/x-javascript" to "js",
@@ -43,6 +58,7 @@ object FilenameSanitizer {
     private val knownExtensions = setOf(
         "ico", "png", "jpg", "jpeg", "webp", "gif", "svg", "avif", "bmp", "tiff",
         "mp4", "webm", "mov", "m4v", "ogv", "m3u8", "mpd",
+        "mp3", "m4a", "aac", "ogg", "oga", "opus", "wav", "flac", "weba", "mid", "midi",
         "js", "mjs", "cjs",
         "html", "htm", "xhtml"
     )
@@ -112,6 +128,7 @@ object FilenameSanitizer {
         ResourceType.FAVICON -> "favicon.ico"
         ResourceType.IMAGE -> "image.png"
         ResourceType.VIDEO -> "video.mp4"
+        ResourceType.AUDIO -> "audio.mp3"
         ResourceType.JAVASCRIPT -> "script.js"
         ResourceType.HTML -> "index.html"
     }

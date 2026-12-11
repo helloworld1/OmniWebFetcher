@@ -52,6 +52,11 @@ class ZipExporterTest {
                         .addHeader("Content-Type", "image/png")
                         .body("PNG_B")
                         .build()
+                    "/audio/track.mp3" -> MockResponse.Builder()
+                        .code(200)
+                        .addHeader("Content-Type", "audio/mpeg")
+                        .body("MP3_BYTES")
+                        .build()
                     "/broken.mp4" -> MockResponse.Builder()
                         .code(404)
                         .build()
@@ -66,7 +71,8 @@ class ZipExporterTest {
             WebResource("2", "${base}b/logo.png", ResourceType.IMAGE, "logo.png", SourceOrigin.STATIC_HTML, "image/png", referrerUrl = base),
             WebResource("3", "inline://script-1.js", ResourceType.JAVASCRIPT, "inline-script-1.js", SourceOrigin.INLINE, "application/javascript", inlineContent = "console.log(1);", referrerUrl = base),
             WebResource("4", "${base}broken.mp4", ResourceType.VIDEO, "broken.mp4", SourceOrigin.STATIC_HTML, "video/mp4", referrerUrl = base),
-            WebResource("5", "inline://index.html", ResourceType.HTML, "index.html", SourceOrigin.STATIC_HTML, "text/html", inlineContent = "<html></html>", referrerUrl = base)
+            WebResource("5", "inline://index.html", ResourceType.HTML, "index.html", SourceOrigin.STATIC_HTML, "text/html", inlineContent = "<html></html>", referrerUrl = base),
+            WebResource("6", "${base}audio/track.mp3", ResourceType.AUDIO, "track.mp3", SourceOrigin.STATIC_HTML, "audio/mpeg", referrerUrl = base)
         )
 
         val zipBytesOut = ByteArrayOutputStream()
@@ -79,7 +85,7 @@ class ZipExporterTest {
         )
 
         assertTrue(progress.isFinished)
-        assertEquals(4, progress.succeededCount)
+        assertEquals(5, progress.succeededCount)
         assertEquals(1, progress.failedItems.size)
         assertEquals("broken.mp4", progress.failedItems.first().displayName)
 
@@ -94,13 +100,14 @@ class ZipExporterTest {
 
         assertEquals("PNG_A", entries["image/logo.png"])
         assertEquals("PNG_B", entries["image/logo_1.png"])
+        assertEquals("MP3_BYTES", entries["audio/track.mp3"])
         assertEquals("console.log(1);", entries["javascript/inline-script-1.js"])
         assertEquals("<html></html>", entries["html/index.html"])
         assertFalse(entries.containsKey("video/broken.mp4"))
 
         val manifest = entries["manifest.txt"]
         assertNotNull(manifest)
-        assertTrue(manifest!!.contains("Succeeded: 4"))
+        assertTrue(manifest!!.contains("Succeeded: 5"))
         assertTrue(manifest.contains("Failed: 1"))
         assertTrue(manifest.contains("broken.mp4"))
     }

@@ -24,6 +24,12 @@ enum class ResourceType(
         defaultMimeType = "video/mp4",
         defaultExtension = "mp4"
     ),
+    AUDIO(
+        label = "Audio",
+        folderName = "audio",
+        defaultMimeType = "audio/mpeg",
+        defaultExtension = "mp3"
+    ),
     JAVASCRIPT(
         label = "JavaScript",
         folderName = "javascript",

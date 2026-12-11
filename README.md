@@ -6,7 +6,7 @@
   <a href="https://github.com/helloworld1/OmniWebFetcher/releases"><img src="https://raw.githubusercontent.com/Kunzisoft/Github-badge/main/get-it-on-github.png" alt="Get it on GitHub" height="80"></a>
 </p>
 
-**OmniWebFetcher** (`org.liberty.android.owf`) is an Android app for browsing, previewing, and downloading the assets behind any web page—favicons, images, videos, JavaScript files, and HTML documents—from a single clean interface.
+**OmniWebFetcher** (`org.liberty.android.owf`) is an Android app for browsing, previewing, and downloading the assets behind any web page—favicons, images, videos, audio files, JavaScript files, and HTML documents—from a single clean interface.
 
 ---
 
@@ -23,7 +23,7 @@
 1. **Enter a web address** (e.g., `example.com` or `https://example.com`) or pick a previously visited site from **Recent**.
 2. *(Optional)* Turn on **Render JS (SPA)** if the page loads images, videos, or scripts dynamically via JavaScript. While capturing, you can tap **Finish Capture** anytime to stop waiting and view results right away.
 3. Tap **Fetch** to inspect the page.
-4. **Filter & search** results using the category chips (`All`, `Favicon`, `Image`, `Video`, `JavaScript`, `HTML`), the search bar, or the sort menu (`Default`, `Type`, `Name`, `Size`).
+4. **Filter & search** results using the category chips (`All`, `Favicon`, `Image`, `Video`, `Audio`, `JavaScript`, `HTML`), the search bar, or the sort menu (`Default`, `Type`, `Name`, `Size`).
 5. **Tap any item** (or its eye icon) to preview it right inside the app.
 6. **Download** what you need:
    - Tap an item's **Download** button to choose where to save that file.
@@ -43,6 +43,7 @@
 | **Favicon** | Site icons, Apple Touch icons, web app manifest icons, and `/favicon.ico` |
 | **Image** | Page images (`<img>`, `srcset`, lazy-loaded attributes, `<picture>`), video posters, social preview cards, inline `<svg>` graphics, embedded `data:image/*` images, and CSS background images |
 | **Video** | HTML `<video>` / `<source>` files, video links (`.mp4`, `.webm`, `.mov`, `.m4v`, `.ogv`), social video tags, and adaptive streams (`.m3u8`, `.mpd`) |
+| **Audio** | HTML `<audio>` / `<source>` files, audio links (`.mp3`, `.m4a`, `.aac`, `.ogg`, `.opus`, `.wav`, `.flac`, `.weba`, `.mid`), social audio tags (`og:audio`), preloaded audio, and embedded `data:audio/*` URIs |
 | **JavaScript** | External `.js` scripts, preloaded module scripts, and inline `<script>` blocks |
 | **HTML** | The main page HTML, embedded `<iframe>` / `<frame>` pages, and inline `srcdoc` frames |
 
@@ -55,13 +56,14 @@
 ### Built-in Previews
 - **Images & Favicons:** Thumbnail previews and a full-screen viewer with pinch-to-zoom, pan, double-tap zoom reset, and a checkerboard backdrop for transparent PNGs, SVGs, GIFs, and `.ico` icons.
 - **Videos & Streams:** Built-in video player supporting standard video files (`.mp4`, `.webm`) as well as HLS (`.m3u8`) and DASH (`.mpd`) streams.
+- **Audio Player:** Built-in audio player supporting `.mp3`, `.m4a`, `.aac`, `.ogg`, `.opus`, `.wav`, `.flac`, embedded `data:audio/*` URIs, and streams with seek scrubbing, ±10s skip, and mute controls.
 - **JavaScript & HTML:** Monospace code viewer with line numbers, syntax highlighting, word-wrap toggle, find-in-code search, and one-tap copy.
 
 ### Flexible Downloads
 - **No Storage Permissions Required:** Uses the Android system file and folder picker so you stay in full control of where files are saved.
 - **Single File Download:** Saves any item with a suggested filename and file type.
 - **Save All to Folder:** Downloads multiple items in parallel into any chosen folder, automatically resolving duplicate filenames.
-- **Export as ZIP:** Packages items into `favicon/`, `image/`, `video/`, `javascript/`, and `html/` folders inside a `.zip` file, along with a `manifest.txt` listing every source URL and any items that failed to download.
+- **Export as ZIP:** Packages items into `favicon/`, `image/`, `video/`, `audio/`, `javascript/`, and `html/` folders inside a `.zip` file, along with a `manifest.txt` listing every source URL and any items that failed to download.
 
 ---
 

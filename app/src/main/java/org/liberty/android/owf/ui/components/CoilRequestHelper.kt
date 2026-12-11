@@ -15,6 +15,9 @@ object CoilRequestHelper {
 
     fun buildImageRequest(context: Context, resource: WebResource): ImageRequest? {
         val model: Any? = when {
+            resource.type == ResourceType.AUDIO ||
+                resource.type == ResourceType.JAVASCRIPT ||
+                resource.type == ResourceType.HTML -> null
             resource.inlineContent != null &&
                 (resource.effectiveMimeType == "image/svg+xml" || resource.displayName.endsWith(".svg", true)) -> {
                 resource.inlineContent.toByteArray(StandardCharsets.UTF_8)
